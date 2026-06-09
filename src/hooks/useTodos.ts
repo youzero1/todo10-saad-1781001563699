@@ -1,0 +1,88 @@
+import { useState, useEffect } from 'react';
+import { Todo, Priority, FilterType } from '@/types';
+
+const STORAGE_KEY = 'todo10_todos';
+
+function loadTodos(): Todo[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as Todo[];
+  } catch (e: any) {
+    console.error('Failed to load todos', e.message);
+  }
+  return [];
+}
+
+function saveTodos(todos: Todo[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+  } catch (e: any) {
+    console.error('Failed to save todos', e.message);
+  }
+}
+
+export function useTodos() {
+  const [todos, setTodos] = useState<Todo[]>(loadTodos);
+  const [filter, setFilter] = useState<FilterType>('all');
+
+  useEffect(() => {
+    saveTodos(todos);
+  }, [todos]);
+
+  function addTodo(text: string, priority: Priority): void {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const newTodo: Todo = {
+      id: crypto.randomUUID(),
+      text: trimmed,
+      completed: false,
+      priority,
+      createdAt: Date.now(),
+    };
+    setTodos((prev) => [newTodo, ...prev]);
+  }
+
+  function toggleTodo(id: string): void {
+    setTodos((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
+    );
+  }
+
+  function deleteTodo(id: string): void {
+    setTodos((prev) => prev.filter((t) => t.id !== id));
+  }
+
+  function editTodo(id: string, text: string): void {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setTodos((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, text: trimmed } : t))
+    );
+  }
+
+  function clearCompleted(): void {
+    setTodos((prev) => prev.filter((t) => !t.completed));
+  }
+
+  const filtered = todos.filter((t) => {
+    if (filter === 'active') return !t.completed;
+    if (filter === 'completed') return t.completed;
+    return true;
+  });
+
+  const activeCount = todos.filter((t) => !t.completed).length;
+  const completedCount = todos.filter((t) => t.completed).length;
+
+  return {
+    todos: filtered,
+    filter,
+    setFilter,
+    addTodo,
+    toggleTodo,
+    deleteTodo,
+    editTodo,
+    clearCompleted,
+    activeCount,
+    completedCount,
+  };
+}
